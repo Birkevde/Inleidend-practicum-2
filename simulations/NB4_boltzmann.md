@@ -165,7 +165,11 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
-    ### YOUR CODE HERE ###
+    for i in range(N):
+        vx = 0.0
+        vy = np.random.choice([-1, 1]) * V_0
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -175,12 +179,32 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 ```
 
 ```python tags=["NB4_numsteps"]
-# Jouw antwoord
+def calculate_num_steps():
+    return int(2 * BOX_SIZE_0 / V_0 / DT)
 
-#def calculate_num_steps():
-#    return ...
+num_steps = calculate_num_steps()    # 2 * 10 / 1 / 0.03 ≈ 666 stappen
 
-### YOUR CODE HERE ###
+particles = []
+create_uniform_particles(particles)
+
+E_x = np.zeros(num_steps)
+E_y = np.zeros(num_steps)
+
+for i in range(num_steps):
+    take_time_step(particles)
+    E_x[i] = sum(0.5 * p.m * p.v[0]**2 for p in particles)
+    E_y[i] = sum(0.5 * p.m * p.v[1]**2 for p in particles)
+
+times = np.arange(1, num_steps + 1) * DT
+
+plt.figure()
+plt.xlabel('Tijd')
+plt.ylabel('Kinetische energie')
+plt.plot(times, E_x, label='x-richting')
+plt.plot(times, E_y, label='y-richting')
+plt.plot(times, E_x + E_y, 'k--', label='totaal')
+plt.legend()
+plt.show()
 ```
 
 <!-- #region tags=[] -->
@@ -370,7 +394,31 @@ for i in range(5000):
 norm_counts = tot_counts / 20
 
 def maxwell2d(v,a):
-### YOUR CODE HERE ###
+    return a * v * np.exp(-a * v**2 / 2)
+
+v_midden = (bins[:-1] + bins[1:]) / 2
+
+popt, pcov = curve_fit(maxwell2d, v_midden, norm_counts, p0=[1.0])
+a_fit = popt[0]
+
+m = particles[0].m
+kT = m / a_fit   
+kT_verwacht = particles[0].m * V_0**2 / 2
+a_verwacht = particles[0].m / kT_verwacht
+print(np.round(a_fit, 3), 'de verwachte waarde is', np.round(a_verwacht, 3))
+print(np.round(kT, 3), 'de verwachte waarde is', np.round(kT_verwacht, 3))
+
+v_fit = np.linspace(0, 3*V_0, 300)
+
+plt.figure()
+plt.xlabel('Snelheid')
+plt.ylabel('Waarschijnlijkheid')
+plt.stairs(norm_counts, bins, fill=True, alpha=0.5, label='simulatie')
+plt.plot(v_fit, maxwell2d(v_fit, a_fit), 'r-', label='fit')
+plt.legend()
+plt.show()
+    
+
 ```
 
 ```{exercise}
