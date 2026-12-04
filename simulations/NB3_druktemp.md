@@ -221,10 +221,36 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 ```
 
 ```python tags=["NB3_tempfun"]
+V_molecuul = 4.04e-27                       
+Box = np.sqrt(N) * V_molecuul**(1/3)   
+V_echt = 400
+M_echt = 28 * 1.66e-27 
+L0 = Box / BOX_SIZE_0    
+V0 = V_echt / V_0            
+M0 = M_echt                   
+T0 = L0 / V0 
+
 def temperature(particles) -> float:
     temp = 0.0 
-    ### YOUR CODE HERE ###
+    k = 1.380649e-23   
+    f = 2  
+    v2_lijst = []
+    for p in particles:
+        v2 = p.v[0]**2 + p.v[1]**2
+        v2_lijst.append(v2)
+
+    gem_v2 = sum(v2_lijst) / len(v2_lijst)
+    m = particles[0].m
+    m_goed = m * M0
+    v_goed = gem_v2 * V0**2 
+    temp = m_goed * v_goed / (f * k) 
     return temp
+
+print(temperature(particles))
+for _ in range(1000):
+    take_time_step(particles)
+print(temperature(particles))
+
 ```
 
 <!-- #region tags=[] -->
@@ -238,21 +264,22 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 ```python tags=["NB3_check_const_temp"]
 # ruimte voor uitwerking
 
+
 particles = []
 temperatures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+times = np.arange(1, 101) * DT * T0
 
 create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
-    ### YOUR CODE HERE ###
+    temperatures[i] = temperature(particles)
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.xlabel('Time (s)')
+plt.ylabel('Temperature (K)')
 # plotten van tijd tegen temperatuur
-### YOUR CODE HERE ###
+plt.plot(times, temperatures)
 plt.show()
 ```
 
@@ -347,11 +374,14 @@ particles = []
 pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
-### YOUR CODE HERE ###
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
 
 plt.figure()
-plt.xlabel('Time [step]')
-plt.ylabel('Pressure [a.u.]')
+plt.xlabel('Tijd (stappen)')
+plt.ylabel('Druk')
 
 plt.plot(times, pressures, '-r')
 
@@ -376,7 +406,8 @@ Zet je initiële waarden weer terug.
 <!-- #endregion -->
 
 ```python tags=[]
-### YOUR CODE HERE ###
+# Het gevolg is dat de dichtheid te groot wordt als het volume niet vergroot wordt. De gemiddelde druk blijft ongeveer gelijk aan die met 40 deeltjes
+# omdat de dichtheid en de snelheden hetzelfde zijn
 
 ```
 
@@ -420,12 +451,18 @@ Kopieer nu je code voor de simulatie waarin je de druk als functie van de tijd h
 particles = []
 N_steps = 500 
 pressures = np.zeros(N_steps, dtype=float)
-
 times = np.linspace(1, N_steps, N_steps)
 
 create_particles(particles)
 
-### YOUR CODE HERE ###
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+plt.figure()
+plt.xlabel('Tijd (stapjes)')
+plt.ylabel('Druk (bar)')
+plt.plot(times, pressures, '-r')
+plt.show()
 
 ```
 
@@ -437,7 +474,7 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 ```
 
 ```{solution} ex-druktemp-7
-### YOUR CODE HERE ###
+In de code is de druk als kracht per lengte genomen: pressure = alpha * impulse_outward / (4 * BOX_SIZE_0 * DT) + (1-alpha) * pressure. In het echt is de druk kracht per oppervlakte.
 ```
 
 
@@ -449,7 +486,7 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 ```
 
 ```{solution} ex-druktemp-8
-### YOUR CODE HERE ###
+Voortschrijdend gemiddelde is dat elke nieuwe waarde een gemiddelde is van de nieuwe meting en de vorige waarde. Dat gemmidelde gaat met de tijd mee. Verder kun je de formule uitschrijven als P_i = α·P + α(1−α)·P_{i−1} + α(1−α)²·P_{i−2} + … Een meting van k stappen geleden telt mee met gewicht α(1−α)ᵏ. Die gewichten nemen met elke stap een factor (1−α) af. je ziet ook in de grafiek dat de grafiek stijds omhoog stijgt en daarna daalt ie exponentieel.
 ```
 
 
@@ -479,7 +516,25 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 ```
 
 ```python
-### YOUR CODE HERE ###
+particles = []
+N_steps = 5000                         
+pressures = np.zeros(N_steps, dtype=float)
+pressure = 0.0                        
+create_particles(particles)
+
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+P_code = np.mean(pressures[200:])
+m = particles[0].m
+A = BOX_SIZE_0**2
+mean_v2 = np.mean([p.v[0]**2 + p.v[1]**2 for p in particles])
+P_formule = m * len(particles) / A * mean_v2 / 2
+
+print(f"Simulatie: {P_code:.3f}")
+print(f"Theorie:   {P_formule:.3f}")
+print(f"Verschil:  {100 * (P_code - P_formule) / P_formule:.1f}%")
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -493,7 +548,8 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 
 ```{solution} ex-druktemp9b
 Geef hier de relatie tussen de constanten...
-### YOUR CODE HERE ###
+In drie dimensies heeft een molecuul gemiddeld een kinetische energie van 3/2*K_b*T. De constante van Boltzmann en de gasconstante R met elkaar verbonden zijn via 
+R=N_A *K_b. N_a is het aantal deeltjes per mol. De gasconstante wordt gebruikt om eigenschappen van een heel gas te beschrijven. De constante van Blotzmann wordt gebruikt om de eigenschappen van moleculen te beschrijven.
 ```
 
 
